@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ألا بذكر الله</title>
+<style>
+@font-face{font-family:Amiri;src:url(fonts/Amiri-Regular.ttf);font-weight:400}
+@font-face{font-family:Amiri;src:url(fonts/Amiri-Bold.ttf);font-weight:700}
+@font-face{font-family:Kufi;src:url(fonts/ReemKufi-Regular.ttf);font-weight:400}
+@font-face{font-family:Kufi;src:url(fonts/ReemKufi-Bold.ttf);font-weight:700}
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#000}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden}
+canvas{position:absolute;inset:0}
+.t{position:absolute;left:0;right:0;text-align:center;color:#f3ead8;opacity:0;will-change:transform,opacity;white-space:nowrap}
+#la{top:1060px;font-family:Kufi;font-weight:700;font-size:120px}
+#la .no{color:#b8473a;margin-left:28px}
+#count{top:1300px;font-family:Kufi;font-size:40px;color:#8d8a84;letter-spacing:2px}
+#q1{top:820px;font-family:Kufi;font-size:72px;color:#bdb6a8}
+#q2{top:960px;font-family:Kufi;font-weight:700;font-size:130px;color:#e9e1d0}
+#qal{top:640px;font-family:Kufi;font-size:56px;color:#c9a35a;letter-spacing:4px}
+.verse{font-family:Amiri;font-weight:700;font-size:100px;line-height:1.5;color:#efe3c4}
+#v1{top:790px}#v2{top:990px}
+.verse span{display:inline-block;opacity:0;margin:0 14px}
+#ref1{top:1250px;font-family:Kufi;font-size:38px;color:#9c8a66}
+#hal{top:820px;font-family:Kufi;font-size:62px;color:#d9c9a4}
+#a1{top:760px}#a2{top:960px}
+#ref2{top:1230px;font-family:Kufi;font-size:38px;color:#7a5a20}
+#end1{top:1380px;font-family:Kufi;font-weight:700;font-size:96px;color:#3a2608}
+#end2{top:1520px;font-family:Kufi;font-size:46px;color:#5c4218}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg" width="1080" height="1920"></canvas>
+  <canvas id="wl" width="1080" height="1920"></canvas>
+  <div class="t" id="la"><span class="no">لا</span><span id="item"></span></div>
+  <div class="t" id="count"></div>
+  <div class="t" id="q1">ثم تتساءل…</div>
+  <div class="t" id="q2">ما هذا الضيق؟</div>
+  <div class="t" id="qal">قال تعالى</div>
+  <div class="t verse" id="v1"><span>﴿وَمَنْ</span><span>أَعْرَضَ</span><span>عَن</span><span>ذِكْرِي</span></div>
+  <div class="t verse" id="v2"><span>فَإِنَّ</span><span>لَهُ</span><span>مَعِيشَةً</span><span>ضَنكًا﴾</span></div>
+  <div class="t" id="ref1">سورة طه · ١٢٤</div>
+  <div class="t" id="hal">والحلُّ في قوله سبحانه</div>
+  <div class="t verse" id="a1"><span>﴿أَلَا</span><span>بِذِكْرِ</span><span>اللَّهِ</span></div>
+  <div class="t verse" id="a2"><span>تَطْمَئِنُّ</span><span>الْقُلُوبُ﴾</span></div>
+  <div class="t" id="ref2">سورة الرعد · ٢٨</div>
+  <div class="t" id="end1">عُدْ إلى الذِّكر</div>
+  <div class="t" id="end2">فقلبك خُلق ليطمئن</div>
+  <canvas id="fg" width="1080" height="1920"></canvas>
+</div>
+<script>
+const W=1080,H=1920;
+const bg=document.getElementById('bg').getContext('2d');
+const fg=document.getElementById('fg').getContext('2d');
+const wl=document.getElementById('wl').getContext('2d');
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const lerp=(a,b,k)=>a+(b-a)*k;
+const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+const eo=k=>1-Math.pow(1-k,3);
+const ramp=(t,a,b)=>clamp((t-a)/(b-a));
+// visible window with fade in/out
+const win=(t,a,b,fi=.35,fo=.35)=>Math.min(ramp(t,a,a+fi),1-ramp(t,b-fo,b));
+function rnd(i){const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)}
+function mix(c1,c2,k){return c1.map((v,i)=>Math.round(lerp(v,c2[i],k)))}
+const rgb=c=>`rgb(${c[0]},${c[1]},${c[2]})`;
+
+// ---- timings taken from the voice track ----
+const ITEMS=[[0.00,'أذكارُ صباح'],[1.80,'أذكارُ مساء'],[3.60,'تسبيحةٌ ولا استغفار'],[6.16,'نوافل'],
+             [7.98,'دعاء'],[9.64,'وِردٌ من القرآن'],[11.58,'قيامُ ليل'],[13.40,'مجالسُ علم']];
+const V1=[20.76,21.08,21.66,21.92], V2=[22.56,23.36,23.78,24.50];
+const A1=[28.32,28.80,29.26], A2=[29.66,30.40];
+const BURST=29.26;
+const AR='٠١٢٣٤٥٦٧٨٩';const arn=n=>String(n).split('').map(d=>AR[d]).join('');
+
+// eight lamps = eight lost acts of worship
+const LAMPS=[[200,330],[420,250],[660,250],[880,330],[160,560],[400,500],[680,500],[920,560]];
+const DUST=[...Array(140)].map((_,i)=>({x:rnd(i)*W,y:rnd(i+500)*H,r:1+rnd(i+900)*2.6,s:8+rnd(i+77)*26,p:rnd(i+33)*6.28}));
+
+function walls(t){ // fraction of width each wall covers
+  let c=0;
+  c+=0.11*ease(ramp(t,14.8,18.2));
+  c+=0.06*ease(ramp(t,21.9,25.0));
+  c-=0.03*ease(ramp(t,26.2,28.3));
+  c*= 1-ease(ramp(t,BURST-0.05,BURST+0.7));
+  return c;
+}
+function shake(t){
+  let a=0;
+  if(t>16.8&&t<18.6) a=6*Math.sin(ramp(t,16.8,18.6)*Math.PI);
+  if(t>24.4&&t<25.6) a=Math.max(a,10*Math.sin(ramp(t,24.4,25.6)*Math.PI));
+  return [a*Math.sin(t*61),a*Math.cos(t*47)];
+}
+
+function render(t){
+  const dawn=eo(ramp(t,BURST-0.05,BURST+1.3));
+  const night=[10,14,30], deep=[4,4,7];
+  const darkK=ramp(t,0,15.5);
+  // ---------- background ----------
+  let top=mix(mix(night,deep,darkK),[244,214,150],dawn);
+  let bot=mix(mix([18,22,40],[8,7,10],darkK),[200,130,50],dawn);
+  let g=bg.createLinearGradient(0,0,0,H);g.addColorStop(0,rgb(top));g.addColorStop(1,rgb(bot));
+  bg.fillStyle=g;bg.fillRect(0,0,W,H);
+
+  // light rays after the burst
+  if(t>BURST-0.2){
+    const k=clamp(ramp(t,BURST-0.2,BURST+0.6))*(1-0.4*ramp(t,32,35));
+    bg.save();bg.translate(W/2,1010);bg.rotate(t*0.06);
+    for(let i=0;i<18;i++){bg.rotate(Math.PI*2/18);
+      const rg=bg.createLinearGradient(0,0,0,-1500);
+      rg.addColorStop(0,`rgba(255,240,200,${0.22*k})`);rg.addColorStop(1,'rgba(255,240,200,0)');
+      bg.fillStyle=rg;bg.beginPath();bg.moveTo(0,0);bg.lineTo(-70,-1500);bg.lineTo(70,-1500);bg.closePath();bg.fill();}
+    bg.restore();
+    const halo=bg.createRadialGradient(W/2,1010,0,W/2,1010,900*eo(k));
+    halo.addColorStop(0,`rgba(255,250,230,${0.85*k})`);halo.addColorStop(1,'rgba(255,250,230,0)');
+    bg.fillStyle=halo;bg.fillRect(0,0,W,H);
+  }
+
+  // dust motes
+  for(const d of DUST){
+    const y=((d.y - t*d.s)%H+H)%H, x=d.x+Math.sin(t*.5+d.p)*18;
+    const a=(0.25+0.35*Math.sin(t*1.3+d.p)**2)*(1-0.6*darkK*(1-dawn))+0.3*dawn;
+    bg.fillStyle=dawn>0.5?`rgba(255,250,235,${a})`:`rgba(200,210,255,${a*0.6})`;
+    bg.beginPath();bg.arc(x,y,d.r,0,6.283);bg.fill();
+  }
+
+  // lamps
+  LAMPS.forEach(([x,y],i)=>{
+    const off=ITEMS[i][0]+0.25;
+    let life=1-ease(ramp(t,off,off+0.6));
+    const re=ease(ramp(t,BURST+i*0.07,BURST+i*0.07+0.5));
+    life=Math.max(life,re);
+    const fl=0.88+0.12*Math.sin(t*9+i*2)*Math.sin(t*5.3+i);
+    if(life>0.01){
+      const R=48*life*fl;
+      const gg=bg.createRadialGradient(x,y,0,x,y,R*2.2);
+      gg.addColorStop(0,`rgba(255,226,150,${0.95*life})`);gg.addColorStop(0.25,`rgba(255,190,90,${0.55*life})`);gg.addColorStop(1,'rgba(255,170,60,0)');
+      bg.fillStyle=gg;bg.beginPath();bg.arc(x,y,R*2.2,0,6.283);bg.fill();
+      bg.fillStyle=`rgba(255,250,230,${life})`;bg.beginPath();bg.arc(x,y,9*life+3,0,6.283);bg.fill();
+    }else{
+      bg.strokeStyle='rgba(120,120,130,0.18)';bg.lineWidth=2;bg.beginPath();bg.arc(x,y,9,0,6.283);bg.stroke();
+    }
+    // smoke after extinguish
+    const st=t-(off+0.2);
+    if(st>0&&st<3.5&&t<BURST){
+      for(let s=0;s<7;s++){
+        const k=st/3.5, sy=y-st*70-s*16, sx=x+Math.sin(st*2+s)*14*(1+s*.4);
+        bg.fillStyle=`rgba(170,170,180,${0.07*(1-k)})`;
+        bg.beginPath();bg.arc(sx,sy,5+s*2.5+st*6,0,6.283);bg.fill();
+      }
+    }
+  });
+
+  // ---------- text ----------
+  const [sx,sy]=shake(t);
+  document.getElementById('stage').style.transform=`translate(${sx}px,${sy}px)`;
+
+  // the "no" list
+  let cur=-1;ITEMS.forEach(([s],i)=>{if(t>=s-0.05)cur=i});
+  const la=$('la');
+  if(cur>=0&&t<15.5){
+    const s=ITEMS[cur][0], k=eo(ramp(t,s-0.05,s+0.3));
+    $('item').textContent=ITEMS[cur][1];
+    const out=1-ramp(t,15.0,15.5);
+    la.style.opacity=k*out;
+    la.style.transform=`translateY(${(1-k)*40}px) scale(${lerp(1.12,1,k)})`;
+    la.style.filter=`blur(${(1-k)*8}px)`;
+    $('count').textContent=`نورٌ ينطفئ… ${arn(cur+1)} من ${arn(8)}`;
+    $('count').style.opacity=0.85*k*out;
+  }else{la.style.opacity=0;$('count').style.opacity=0}
+
+  // the question — squeezed
+  const q1=win(t,15.55,19.0,.4,.5), q2=win(t,16.85,19.1,.25,.5);
+  $('q1').style.opacity=q1;
+  $('q2').style.opacity=q2;
+  $('q2').style.transform=`scaleX(${lerp(1.15,0.78,ease(ramp(t,16.85,18.6)))})`;
+
+  // verse 1
+  const qalO=win(t,19.2,25.6,.4,.5);
+  $('qal').style.opacity=qalO;
+  const vOut=1-ramp(t,25.2,25.7);
+  [...$('v1').children].forEach((e,i)=>{const k=eo(ramp(t,V1[i]-0.05,V1[i]+0.35));e.style.opacity=k;e.style.transform=`translateY(${(1-k)*30}px)`;e.style.filter=`blur(${(1-k)*6}px)`});
+  [...$('v2').children].forEach((e,i)=>{const k=eo(ramp(t,V2[i]-0.05,V2[i]+0.35));e.style.opacity=k;e.style.transform=`translateY(${(1-k)*30}px)`;e.style.filter=`blur(${(1-k)*6}px)`;
+    if(i===3){e.style.color=`rgb(${mix([239,227,196],[200,80,60],ramp(t,24.5,25))})`}});
+  $('v1').style.opacity=vOut;$('v2').style.opacity=vOut;
+  $('ref1').style.opacity=0.9*win(t,23.0,25.7,.5,.5);
+
+  // the cure
+  $('hal').style.opacity=win(t,25.7,28.25,.4,.35);
+  $('hal').style.transform=`translateY(${-20*ramp(t,25.7,28.2)}px)`;
+  const aCol=mix([239,227,196],[58,36,8],dawn);
+  [...$('a1').children,...$('a2').children].forEach((e,i)=>{const ts=[...A1,...A2][i];const k=eo(ramp(t,ts-0.05,ts+0.4));
+    e.style.opacity=k;e.style.transform=`translateY(${(1-k)*30}px) scale(${lerp(.9,1,k)})`;e.style.filter=`blur(${(1-k)*6}px)`;e.style.color=rgb(aCol);});
+  const aO=1-0.0*ramp(t,34,35.3);
+  $('a1').style.opacity=aO;$('a2').style.opacity=aO;
+  $('a1').style.textShadow=$('a2').style.textShadow=dawn>0?`0 0 ${40*dawn}px rgba(255,245,215,${dawn})`:'none';
+  $('ref2').style.opacity=0.9*ramp(t,30.9,31.5);
+  $('end1').style.opacity=ramp(t,31.4,32.1);$('end1').style.transform=`translateY(${(1-eo(ramp(t,31.4,32.2)))*30}px)`;
+  $('end2').style.opacity=ramp(t,32.3,33.0);
+
+  // ---------- foreground: closing walls + vignette ----------
+  fg.clearRect(0,0,W,H);wl.clearRect(0,0,W,H);
+  const c=walls(t);
+  if(c>0.001){
+    const w=c*W;
+    for(const side of [0,1]){
+      const x0=side?W-w:0;
+      wl.fillStyle='#030304';wl.fillRect(x0,0,w,H);
+      const ex=side?W-w:w, gr=wl.createLinearGradient(ex,0,ex+(side?-60:60),0);
+      gr.addColorStop(0,'rgba(3,3,4,1)');gr.addColorStop(1,'rgba(3,3,4,0)');
+      wl.fillStyle=gr;wl.fillRect(side?ex-60:ex,0,60,H);
+    }
+  }
+  const vig=0.55+0.35*darkK*(1-dawn)-0.35*dawn;
+  const vg=fg.createRadialGradient(W/2,H/2,H*0.25,W/2,H/2,H*0.75);
+  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,`rgba(0,0,0,${vig})`);
+  fg.fillStyle=vg;fg.fillRect(0,0,W,H);
+  // flash at burst
+  const fl=Math.max(0,1-Math.abs(t-BURST-0.05)/0.35);
+  if(fl>0){fg.fillStyle=`rgba(255,232,170,${0.75*fl})`;fg.fillRect(0,0,W,H)}
+  // fade in / out
+  const fade=Math.max(1-ramp(t,0,0.4),ramp(t,34.6,35.35));
+  if(fade>0){fg.fillStyle=`rgba(0,0,0,${fade})`;fg.fillRect(0,0,W,H)}
+}
+window.render=render;
+window.ready=document.fonts.ready.then(()=>Promise.all([...document.fonts].map(f=>f.load()))).then(()=>{render(0);return true});
+// live preview when opened in a browser
+if(!navigator.webdriver){const a=new Audio('voice.mp3');document.body.onclick=()=>{a.currentTime=0;a.play();const loop=()=>{render(a.currentTime);if(!a.paused)requestAnimationFrame(loop)};loop()}}
+</script>
+</body>
+</html>
