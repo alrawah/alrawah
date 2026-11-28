@@ -26,9 +26,11 @@ const stillsIdx = args.indexOf('--stills');
   const out = args[0] || path.join(__dirname, 'ad.mp4');
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error',
     '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-    '-i', path.join(__dirname, 'voice.mp3'),
+    '-i', path.join(__dirname, 'voice.mp3'), '-i', path.join(__dirname, 'sfx.wav'),
+    '-filter_complex', '[1:a]aformat=sample_rates=44100:channel_layouts=stereo,asplit=2[v][vk];[2:a]volume=0.55[s];[s][vk]sidechaincompress=threshold=0.04:ratio=5:attack=8:release=300[sd];[v][sd]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1.5[a]',
+    '-map', '0:v', '-map', '[a]',
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-b:a', '192k', '-af', 'loudnorm=I=-14:TP=-1.5',
+    '-c:a', 'aac', '-b:a', '192k',
     '-movflags', '+faststart', '-shortest', out], { stdio: ['pipe', 'inherit', 'inherit'] });
 
   const N = Math.ceil(DUR * FPS);
